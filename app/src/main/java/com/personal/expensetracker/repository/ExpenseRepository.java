@@ -101,8 +101,8 @@ public class ExpenseRepository {
     public void saveCategory(CategoryEntity category,String oldName) { io.execute(() -> db.runInTransaction(() -> {db.categories().update(category);if(oldName!=null&&!oldName.equals(category.name)){db.categories().renameTransactions(oldName,category.name);db.budgets().renameCategory(oldName,category.name);}})); }
     public void deleteCategory(CategoryEntity category, Consumer<Boolean> result) {
         io.execute(() -> {
-            boolean removed=db.categories().usageCount(category.name)==0;
-            if(removed)db.runInTransaction(()->{db.budgets().deleteForCategory(category.name);db.categories().delete(category);});
+            boolean removed=!"Other".equalsIgnoreCase(category.name);
+            if(removed)db.runInTransaction(()->{if(db.categories().usageCount(category.name)>0)db.categories().renameTransactions(category.name,"Other");db.budgets().deleteForCategory(category.name);db.categories().delete(category);});
             if (result != null) main.post(() -> result.accept(removed));
         });
     }
