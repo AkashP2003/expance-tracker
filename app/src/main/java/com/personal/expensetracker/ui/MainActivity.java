@@ -776,7 +776,7 @@ public class MainActivity extends AppCompatActivity {
             InputImage input=InputImage.fromFilePath(this,image);
             TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(input)
                     .addOnSuccessListener(result -> showAdd(result.getText(), extractAmount(result.getText())))
-                    .addOnFailureListener(e -> Toast.makeText(this,"Could not read receipt; enter details manually",Toast.LENGTH_LONG).show());
+                    .addOnFailureListener(e -> Toast.makeText(this,"Receipt text is not ready. The first scan may need internet and Google Play services to download the text model. Try again or enter details manually.",Toast.LENGTH_LONG).show());
         } catch(Exception e) { Toast.makeText(this,"Could not open shared image",Toast.LENGTH_LONG).show(); }
     }
     private String extractAmount(String text) {

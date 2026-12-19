@@ -8,6 +8,7 @@
         android:icon="@drawable/ic_expense_tracker"
         android:label="@string/app_name"
         android:theme="@style/Theme.ExpenseTracker">
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <activity
             android:name=".ui.MainActivity"
             android:exported="true">
