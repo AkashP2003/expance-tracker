@@ -30,4 +30,17 @@ public class RecurringDatesTest {
         Calendar result=Calendar.getInstance();result.setTimeInMillis(RecurringDates.nextDate(rule));
         assertEquals(Calendar.MARCH,result.get(Calendar.MONTH));assertEquals(31,result.get(Calendar.DAY_OF_MONTH));
     }
+
+    @Test public void customThreeMonthCadenceKeepsCalendarDay() {
+        RecurringRuleEntity rule=new RecurringRuleEntity("Investment",100,"EXPENSE","Investment","UPI","Bank","Me","",1,date(2027,Calendar.JANUARY,31));
+        rule.scheduleType="MONTHLY";rule.monthlyDay=31;rule.intervalMonths=3;
+        Calendar result=Calendar.getInstance();result.setTimeInMillis(RecurringDates.nextDate(rule));
+        assertEquals(Calendar.APRIL,result.get(Calendar.MONTH));assertEquals(30,result.get(Calendar.DAY_OF_MONTH));
+    }
+
+    @Test public void dailyScheduleAdvancesOneCalendarDay() {
+        RecurringRuleEntity rule=new RecurringRuleEntity("Daily",100,"EXPENSE","Investment","Cash","Cash","Me","",1,date(2027,Calendar.APRIL,1));
+        Calendar result=Calendar.getInstance();result.setTimeInMillis(RecurringDates.nextDate(rule));
+        assertEquals(Calendar.APRIL,result.get(Calendar.MONTH));assertEquals(2,result.get(Calendar.DAY_OF_MONTH));
+    }
 }

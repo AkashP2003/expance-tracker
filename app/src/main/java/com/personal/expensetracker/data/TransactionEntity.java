@@ -24,11 +24,13 @@ public class TransactionEntity {
     @NonNull @ColumnInfo(defaultValue = "'Me'") public String paidBy;
     @ColumnInfo(defaultValue = "0") public boolean shared;
     @NonNull @ColumnInfo(defaultValue = "''") public String sharedWith;
+    @ColumnInfo(defaultValue = "0") public boolean scheduled;
+    @NonNull @ColumnInfo(defaultValue = "''") public String scheduleLabel;
     public Long deletedAtMillis;
     public TransactionEntity(String title, long amountPaise, String type, String category, long dateMillis, String notes) {
         this.title=title; this.amountPaise=amountPaise; this.type=type; this.category=category; this.dateMillis=dateMillis; this.notes=notes;
         this.createdAt=System.currentTimeMillis(); this.updatedAt=createdAt;
         this.syncId=UUID.randomUUID().toString();
-        this.paymentMethod="Cash"; this.accountName="Cash"; this.paidBy="Me"; this.shared=false; this.sharedWith=""; this.deletedAtMillis=null;
+        this.paymentMethod="Cash"; this.accountName="Cash"; this.paidBy="Me"; this.shared=false; this.sharedWith=""; this.scheduled=false; this.scheduleLabel=""; this.deletedAtMillis=null;
     }
 }

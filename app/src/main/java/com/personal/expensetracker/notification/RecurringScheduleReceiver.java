@@ -34,6 +34,8 @@ public class RecurringScheduleReceiver extends BroadcastReceiver {
                         transaction.paymentMethod = rule.paymentMethod;
                         transaction.accountName = rule.accountName;
                         transaction.paidBy = rule.paidBy;
+                        transaction.scheduled = true;
+                        transaction.scheduleLabel = RecurringDates.label(rule);
                         db.transactions().insert(transaction);
                         rule.nextDateMillis = RecurringDates.nextDate(rule);
                     }

@@ -46,6 +46,21 @@
                 android:textSize="15sp"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/transaction_scheduled_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:background="#EAF3EE"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="↻ Scheduled"
+                android:textColor="#24634F"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+            <TextView
                 android:id="@+id/transaction_meta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

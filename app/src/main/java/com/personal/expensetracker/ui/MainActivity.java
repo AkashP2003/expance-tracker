@@ -876,6 +876,9 @@ public class MainActivity extends AppCompatActivity {
         CheckBox shared = form.findViewById(R.id.shared_input);
         CheckBox recurring = form.findViewById(R.id.recurring_input);
         Spinner interval = form.findViewById(R.id.recurring_interval_input);
+        LinearLayout customSchedulePanel = form.findViewById(R.id.custom_schedule_panel);
+        TextInputEditText customScheduleValue = form.findViewById(R.id.custom_schedule_value);
+        Spinner customScheduleUnit = form.findViewById(R.id.custom_schedule_unit);
         MaterialButton dateButton = form.findViewById(R.id.transaction_date_button);
         TextInputEditText accountInput = form.findViewById(R.id.account_input);
         MaterialButton splitButton = form.findViewById(R.id.select_split_button);
@@ -889,9 +892,11 @@ public class MainActivity extends AppCompatActivity {
         payment.setAdapter(spinnerAdapter(paymentOptions));
         ArrayList<String> members=new ArrayList<>(); for(HouseholdMemberEntity m:memberRows)members.add(m.name); if(members.isEmpty())members.add("Me");
         paidBy.setAdapter(spinnerAdapter(members.toArray(new String[0])));
-        String[] recurrenceOptions={"Every week","Every 2 weeks","Monthly on this date","Monthly on the 1st","Monthly on the last day","Every 3 months","Every year"};
+        String[] recurrenceOptions={"Daily","Weekly","Every 2 weeks","Monthly on this date","Monthly on the 1st","Monthly on the last day","Every 3 months","Yearly","Custom interval…"};
         interval.setAdapter(spinnerAdapter(recurrenceOptions));
-        recurring.setOnCheckedChangeListener((button,checked)->interval.setVisibility(checked?View.VISIBLE:View.GONE));
+        customScheduleUnit.setAdapter(spinnerAdapter(new String[]{"Days","Weeks","Months"}));
+        interval.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){@Override public void onItemSelected(AdapterView<?> p,View v,int pos,long id){customSchedulePanel.setVisibility(recurring.isChecked()&&pos==8?View.VISIBLE:View.GONE);}@Override public void onNothingSelected(AdapterView<?> p){}});
+        recurring.setOnCheckedChangeListener((button,checked)->{interval.setVisibility(checked?View.VISIBLE:View.GONE);customSchedulePanel.setVisibility(checked&&interval.getSelectedItemPosition()==8?View.VISIBLE:View.GONE);});
         shared.setOnCheckedChangeListener((button,checked)->splitButton.setVisibility(checked?View.VISIBLE:View.GONE));
         splitButton.setOnClickListener(v -> {
             ArrayList<String> choices=new ArrayList<>(); for(String member:members)if(!member.equals(String.valueOf(paidBy.getSelectedItem())))choices.add(member);
@@ -918,7 +923,7 @@ public class MainActivity extends AppCompatActivity {
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
 
-        if(existing!=null){ titleInput.setText(existing.title); amountInput.setText(String.format(Locale.US,"%.2f",existing.amountPaise/100.0)); notesInput.setText(existing.notes); accountInput.setText(existing.accountName); type.setSelection("INCOME".equals(existing.type)?1:0); updateCategories.run(); payment.setSelection(Math.max(0,java.util.Arrays.asList(paymentOptions).indexOf(existing.paymentMethod))); int pi=members.indexOf(existing.paidBy);paidBy.setSelection(Math.max(0,pi)); shared.setChecked(existing.shared); if(existing.sharedWith!=null&&!existing.sharedWith.trim().isEmpty()){selectedSplitMembers.addAll(java.util.Arrays.asList(existing.sharedWith.split(",\\s*")));splitButton.setText("Shared with "+android.text.TextUtils.join(", ",selectedSplitMembers));} }
+        if(existing!=null){ titleInput.setText(existing.title); amountInput.setText(String.format(Locale.US,"%.2f",existing.amountPaise/100.0)); notesInput.setText(existing.notes); accountInput.setText(existing.accountName); type.setSelection("INCOME".equals(existing.type)?1:0); updateCategories.run(); payment.setSelection(Math.max(0,java.util.Arrays.asList(paymentOptions).indexOf(existing.paymentMethod))); int pi=members.indexOf(existing.paidBy);paidBy.setSelection(Math.max(0,pi)); shared.setChecked(existing.shared); if(existing.sharedWith!=null&&!existing.sharedWith.trim().isEmpty()){selectedSplitMembers.addAll(java.util.Arrays.asList(existing.sharedWith.split(",\\s*")));splitButton.setText("Shared with "+android.text.TextUtils.join(", ",selectedSplitMembers));} if(existing.scheduled){recurring.setChecked(true);recurring.setText("Scheduled · "+(existing.scheduleLabel==null||existing.scheduleLabel.isEmpty()?"manage in Settings → Recurring":existing.scheduleLabel+" · manage in Settings → Recurring"));recurring.setEnabled(false);interval.setVisibility(View.GONE);customSchedulePanel.setVisibility(View.GONE);} }
         android.widget.ScrollView formScroll = new android.widget.ScrollView(this);
         formScroll.setFillViewport(true);
         formScroll.addView(form);
@@ -942,26 +947,54 @@ public class MainActivity extends AppCompatActivity {
             String title = titleInput.getText() == null ? "" : titleInput.getText().toString().trim();
             if (title.isEmpty()) title = selectedCategory;
             String notes = notesInput.getText() == null ? "" : notesInput.getText().toString().trim();
+            RecurringRuleEntity scheduleRule=null;
+            if(recurring.isChecked()&&existing==null){
+                try {int choice=interval.getSelectedItemPosition();int count=choice==8?Integer.parseInt(customScheduleValue.getText().toString()):1;scheduleRule=buildRecurringRule(title,paise,String.valueOf(type.getSelectedItem()),selectedCategory,String.valueOf(payment.getSelectedItem()),accountInput.getText()==null?"":accountInput.getText().toString().trim(),String.valueOf(paidBy.getSelectedItem()),notes,date[0],choice,count,String.valueOf(customScheduleUnit.getSelectedItem()));}
+                catch(Exception invalid){Toast.makeText(this,"Choose a valid schedule interval",Toast.LENGTH_SHORT).show();return;}
+            }
             TransactionEntity transaction=existing==null?new TransactionEntity(title,paise,String.valueOf(type.getSelectedItem()),selectedCategory,date[0],notes):existing;
             transaction.title=title; transaction.amountPaise=paise; transaction.type=String.valueOf(type.getSelectedItem()); transaction.category=selectedCategory; transaction.dateMillis=date[0]; transaction.notes=notes;
             transaction.paymentMethod=String.valueOf(payment.getSelectedItem()); transaction.accountName=accountInput.getText()==null?"":accountInput.getText().toString().trim(); transaction.paidBy=String.valueOf(paidBy.getSelectedItem()); transaction.shared=shared.isChecked(); transaction.sharedWith=shared.isChecked()?android.text.TextUtils.join(", ",selectedSplitMembers):"";
-            if(existing!=null)model.update(transaction); else model.add(transaction);
+            transaction.scheduled=existing!=null?existing.scheduled:scheduleRule!=null;
+            if(scheduleRule!=null)transaction.scheduleLabel=com.personal.expensetracker.util.RecurringDates.label(scheduleRule);
+            else if(existing!=null)transaction.scheduleLabel=existing.scheduleLabel;
+            if(existing!=null)model.update(transaction); else if(scheduleRule!=null){final RecurringRuleEntity ruleToAdd=scheduleRule;model.add(transaction,id->model.addRecurring(ruleToAdd));} else model.add(transaction);
             if(existing==null && transaction.shared && !selectedSplitMembers.isEmpty()){
                 long each=DebtLedgerMath.sharedOwedAmount(paise,selectedSplitMembers.size()+1); Calendar reminder=Calendar.getInstance();reminder.add(Calendar.DAY_OF_YEAR,7);reminder.set(Calendar.HOUR_OF_DAY,9);reminder.set(Calendar.MINUTE,0);reminder.set(Calendar.SECOND,0);reminder.set(Calendar.MILLISECOND,0);
                 for(String person:selectedSplitMembers){DebtEntity debt=new DebtEntity(title,person,transaction.paidBy,each,reminder.getTimeInMillis());model.addDebt(debt,id->DebtReminderReceiver.schedule(this,id,debt.title,debt.debtorName,debt.creditorName,debt.dueDateMillis));}
                 ensureDebtNotificationsPermission();
-            }
-            if(recurring.isChecked()){
-                int choice=interval.getSelectedItemPosition(); int[] days={7,14,0,0,0,90,365}; int repeat=days[Math.min(choice,days.length-1)];
-                RecurringRuleEntity rule=new RecurringRuleEntity(title,paise,transaction.type,selectedCategory,transaction.paymentMethod,transaction.accountName,transaction.paidBy,notes,Math.max(1,repeat),date[0]+Math.max(1,repeat)*86400000L);
-                if(choice>=2&&choice<=4){rule.scheduleType="MONTHLY";Calendar selected=Calendar.getInstance();selected.setTimeInMillis(date[0]);rule.monthlyDay=choice==3?1:choice==4?31:selected.get(Calendar.DAY_OF_MONTH);rule.nextDateMillis=com.personal.expensetracker.util.RecurringDates.firstMonthlyAfter(date[0],rule.monthlyDay);}
-                model.addRecurring(rule);
             }
             selectedTransactionDate=System.currentTimeMillis();
             dialog.dismiss();
             Toast.makeText(this, existing==null?"Transaction saved":"Transaction updated", Toast.LENGTH_SHORT).show();
         }));
         dialog.show();
+    }
+
+    private RecurringRuleEntity buildRecurringRule(String title,long amount,String type,String category,String payment,String account,String payer,String notes,long baseDate,int choice,int customCount,String customUnit){
+        int intervalDays=1,intervalMonths=1,monthlyDay=0;String scheduleType="INTERVAL";
+        switch(choice){
+            case 0: intervalDays=1;break;
+            case 1: intervalDays=7;break;
+            case 2: intervalDays=14;break;
+            case 3: case 4: case 5: case 6: case 7:
+                scheduleType="MONTHLY";Calendar selected=Calendar.getInstance();selected.setTimeInMillis(baseDate);
+                monthlyDay=choice==4?1:choice==5?31:selected.get(Calendar.DAY_OF_MONTH);
+                intervalMonths=choice==6?3:choice==7?12:1;break;
+            case 8:
+                if(customCount<1||("Months".equals(customUnit)?customCount>120:"Weeks".equals(customUnit)?customCount>52:customCount>365))throw new IllegalArgumentException("interval out of range");
+                if("Months".equals(customUnit)){scheduleType="MONTHLY";intervalMonths=customCount;Calendar monthBase=Calendar.getInstance();monthBase.setTimeInMillis(baseDate);monthlyDay=monthBase.get(Calendar.DAY_OF_MONTH);}
+                else intervalDays=customCount*("Weeks".equals(customUnit)?7:1);
+                break;
+            default: throw new IllegalArgumentException("unknown cadence");
+        }
+        Calendar next=Calendar.getInstance();next.setTimeInMillis(baseDate);
+        long nextDate;
+        if("MONTHLY".equals(scheduleType))nextDate=com.personal.expensetracker.util.RecurringDates.firstMonthlyAfter(baseDate,monthlyDay,intervalMonths);
+        else {next.add(Calendar.DAY_OF_YEAR,intervalDays);nextDate=next.getTimeInMillis();}
+        RecurringRuleEntity rule=new RecurringRuleEntity(title,amount,type,category,payment,account,payer,notes,intervalDays,nextDate);
+        rule.scheduleType=scheduleType;rule.monthlyDay=monthlyDay;rule.intervalMonths=intervalMonths;
+        return rule;
     }
 
     private ArrayAdapter<String> spinnerAdapter(String[] items){ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);return a;}
@@ -1013,11 +1046,26 @@ public class MainActivity extends AppCompatActivity {
     private void showCategoryActions(CategoryEntity category){String[] actions="Other".equalsIgnoreCase(category.name)?new String[]{"Edit name"}:new String[]{"Edit name","Delete category"};new MaterialAlertDialogBuilder(this).setTitle(category.name).setItems(actions,(d,which)->{if(actions[which].equals("Edit name"))editCategoryDialog(category,category.name);else new MaterialAlertDialogBuilder(this).setTitle("Delete "+category.name+"?").setMessage("Transactions in this category will be kept and moved to Other.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,w)->model.deleteCategory(category,removed->Toast.makeText(this,removed?"Category deleted; transactions moved to Other":"Could not delete this category",Toast.LENGTH_LONG).show())).show();}).setNegativeButton("Back",null).show();}
     private void editCategoryDialog(CategoryEntity category,String oldName){EditText input=field("Category name");input.setText(category.name);new MaterialAlertDialogBuilder(this).setTitle(oldName==null?"Add category":"Edit category").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String name=input.getText().toString().trim();if(name.isEmpty()){Toast.makeText(this,"Enter a category name",Toast.LENGTH_SHORT).show();return;}category.name=name;category.isDefault=false;if(oldName==null)model.addCategory(category);else model.saveCategory(category,oldName);}).show();}
     private String recurrenceSummary(RecurringRuleEntity rule){
-        if("MONTHLY".equals(rule.scheduleType))return rule.monthlyDay==1?"monthly on the 1st":rule.monthlyDay==31?"monthly on the last day":"monthly on day "+rule.monthlyDay;
-        return "every "+rule.intervalDays+" days";
+        return com.personal.expensetracker.util.RecurringDates.label(rule);
     }
     private void showRecurringDialog(){model.recurringRules(rules->{ArrayList<String> names=new ArrayList<>();for(RecurringRuleEntity r:rules)names.add(r.title+" · "+money(r.amountPaise)+" · "+recurrenceSummary(r));new MaterialAlertDialogBuilder(this).setTitle("Scheduled entries").setMessage("Salary, investments, and other scheduled amounts are added to this device’s ledger when due.").setItems(names.toArray(new String[0]),(d,which)->{RecurringRuleEntity rule=rules.get(which);new MaterialAlertDialogBuilder(this).setTitle(rule.title).setItems(new String[]{"Edit schedule","Delete schedule"},(x,action)->{if(action==0)editRecurringDialog(rule);else new MaterialAlertDialogBuilder(this).setTitle("Delete scheduled entry?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,ww)->model.deleteRecurring(rule.id)).show();}).show();}).setNegativeButton("Done",null).show();});}
-    private void editRecurringDialog(RecurringRuleEntity rule){LinearLayout box=vertical();EditText title=field("Transaction name");title.setText(rule.title);EditText amount=field("Amount");amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(String.format(Locale.US,"%.2f",rule.amountPaise/100.0));Spinner type=new Spinner(this);type.setAdapter(spinnerAdapter(new String[]{"EXPENSE","INCOME"}));type.setSelection("INCOME".equals(rule.type)?1:0);EditText category=field("Category");category.setText(rule.category);Spinner cadence=new Spinner(this);String[] choices={"Every week","Every 2 weeks","Monthly on this date","Monthly on the 1st","Monthly on the last day","Every 3 months","Every year"};cadence.setAdapter(spinnerAdapter(choices));int selection=2;if("MONTHLY".equals(rule.scheduleType)){selection=rule.monthlyDay==1?3:rule.monthlyDay==31?4:2;}else if(rule.intervalDays==7)selection=0;else if(rule.intervalDays==14)selection=1;else if(rule.intervalDays==90)selection=5;else if(rule.intervalDays==365)selection=6;cadence.setSelection(selection);box.addView(title);box.addView(amount);box.addView(type);box.addView(category);box.addView(cadence);new MaterialAlertDialogBuilder(this).setTitle("Edit scheduled entry").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{rule.title=title.getText().toString().trim();rule.amountPaise=Money.toPaise(amount.getText().toString());rule.type=String.valueOf(type.getSelectedItem());rule.category=category.getText().toString().trim();int at=cadence.getSelectedItemPosition();if(at>=2&&at<=4){rule.scheduleType="MONTHLY";if(at==3)rule.monthlyDay=1;else if(at==4)rule.monthlyDay=31;else if(rule.monthlyDay<1) {Calendar c=Calendar.getInstance();c.setTimeInMillis(rule.nextDateMillis);rule.monthlyDay=c.get(Calendar.DAY_OF_MONTH);} }else{rule.scheduleType="INTERVAL";rule.intervalDays=new int[]{7,14,0,0,0,90,365}[at];}model.updateRecurring(rule);}catch(Exception e){Toast.makeText(this,"Enter valid scheduled entry details",Toast.LENGTH_SHORT).show();}}).show();}
+    private void editRecurringDialog(RecurringRuleEntity rule){
+        LinearLayout box=vertical();EditText title=field("Transaction name");title.setText(rule.title);
+        EditText amount=field("Amount");amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);amount.setText(String.format(Locale.US,"%.2f",rule.amountPaise/100.0));
+        Spinner type=new Spinner(this);type.setAdapter(spinnerAdapter(new String[]{"EXPENSE","INCOME"}));type.setSelection("INCOME".equals(rule.type)?1:0);
+        EditText category=field("Category");category.setText(rule.category);
+        Spinner cadence=new Spinner(this);String[] choices={"Daily","Weekly","Every 2 weeks","Monthly on this date","Monthly on the 1st","Monthly on the last day","Every 3 months","Yearly","Custom interval…"};cadence.setAdapter(spinnerAdapter(choices));
+        LinearLayout custom=new LinearLayout(this);custom.setOrientation(LinearLayout.HORIZONTAL);custom.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        EditText customValue=field("Repeat every");customValue.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Spinner customUnit=new Spinner(this);customUnit.setAdapter(spinnerAdapter(new String[]{"Days","Weeks","Months"}));
+        LinearLayout.LayoutParams half=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1);custom.addView(customValue,half);LinearLayout.LayoutParams unitLp=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1);unitLp.leftMargin=(int)(8*getResources().getDisplayMetrics().density);custom.addView(customUnit,unitLp);custom.setVisibility(View.GONE);
+        if("MONTHLY".equals(rule.scheduleType)){
+            if(rule.intervalMonths==12)cadence.setSelection(7);else if(rule.intervalMonths==3)cadence.setSelection(6);else if(rule.intervalMonths==1)cadence.setSelection(rule.monthlyDay==1?4:rule.monthlyDay==31?5:3);else{cadence.setSelection(8);customValue.setText(String.valueOf(rule.intervalMonths));customUnit.setSelection(2);custom.setVisibility(View.VISIBLE);}
+        }else if(rule.intervalDays==1)cadence.setSelection(0);else if(rule.intervalDays==7)cadence.setSelection(1);else if(rule.intervalDays==14)cadence.setSelection(2);else{cadence.setSelection(8);customValue.setText(String.valueOf(rule.intervalDays));customUnit.setSelection(0);custom.setVisibility(View.VISIBLE);}
+        cadence.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){@Override public void onItemSelected(AdapterView<?> p,View v,int pos,long id){custom.setVisibility(pos==8?View.VISIBLE:View.GONE);}@Override public void onNothingSelected(AdapterView<?> p){}});
+        box.addView(title);box.addView(amount);box.addView(type);box.addView(category);box.addView(cadence);box.addView(custom);
+        new MaterialAlertDialogBuilder(this).setTitle("Edit scheduled entry").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{int selected=cadence.getSelectedItemPosition();int count=selected==8?Integer.parseInt(customValue.getText().toString()):1;RecurringRuleEntity updated=buildRecurringRule(title.getText().toString().trim(),Money.toPaise(amount.getText().toString()),String.valueOf(type.getSelectedItem()),category.getText().toString().trim(),rule.paymentMethod,rule.accountName,rule.paidBy,rule.notes,System.currentTimeMillis(),selected,count,String.valueOf(customUnit.getSelectedItem()));rule.title=updated.title;rule.amountPaise=updated.amountPaise;rule.type=updated.type;rule.category=updated.category;rule.scheduleType=updated.scheduleType;rule.monthlyDay=updated.monthlyDay;rule.intervalMonths=updated.intervalMonths;rule.intervalDays=updated.intervalDays;rule.nextDateMillis=updated.nextDateMillis;model.updateRecurring(rule);}catch(Exception e){Toast.makeText(this,"Enter valid scheduled entry details",Toast.LENGTH_SHORT).show();}}).show();
+    }
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(30,12,30,0);return l;}
     private EditText field(String hint){EditText e=new EditText(this);e.setHint(hint);return e;}
 
@@ -1052,6 +1100,7 @@ public class MainActivity extends AppCompatActivity {
             TextView icon = holder.itemView.findViewById(R.id.transaction_icon);
             TextView title = holder.itemView.findViewById(R.id.transaction_title);
             TextView meta = holder.itemView.findViewById(R.id.transaction_meta);
+            TextView scheduledBadge = holder.itemView.findViewById(R.id.transaction_scheduled_badge);
             TextView amount = holder.itemView.findViewById(R.id.transaction_amount);
             icon.setText(income ? "↙" : "↗");
             icon.setTextColor(getColor(income ? R.color.income_green : R.color.expense_rust));
@@ -1060,12 +1109,15 @@ public class MainActivity extends AppCompatActivity {
             String date = new SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(new Date(transaction.dateMillis));
             String sharedPeople=transaction.shared&&transaction.sharedWith!=null&&!transaction.sharedWith.trim().isEmpty()?"Shared with "+transaction.sharedWith:"";
             meta.setText(transaction.category + " · " + date + (sharedPeople.isEmpty()?"":"\n"+sharedPeople));
+            scheduledBadge.setVisibility(transaction.scheduled?View.VISIBLE:View.GONE);
+            if(transaction.scheduled)scheduledBadge.setContentDescription("Scheduled: "+transaction.scheduleLabel);
             amount.setText((income ? "+ " : "− ") + money(transaction.amountPaise));
             amount.setTextColor(getColor(income ? R.color.income_green : R.color.expense_rust));
             holder.itemView.setOnClickListener(view -> new MaterialAlertDialogBuilder(MainActivity.this)
                     .setTitle(transaction.title)
                     .setMessage(transaction.category + " · " + date + "\n" + money(transaction.amountPaise)
                             + (sharedPeople.isEmpty()?"":"\nShared with: "+transaction.sharedWith)
+                            + (transaction.scheduled?"\nScheduled · "+transaction.scheduleLabel:"")
                             + (transaction.notes == null || transaction.notes.isEmpty() ? "" : "\n\n" + transaction.notes))
                     .setNegativeButton("Close", null)
                     .setNeutralButton("Edit", (dialog, which) -> showAdd("", "", transaction))

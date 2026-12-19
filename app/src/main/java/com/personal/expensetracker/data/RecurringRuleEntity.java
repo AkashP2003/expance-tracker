@@ -23,6 +23,7 @@ public class RecurringRuleEntity {
     public boolean active;
     @NonNull @ColumnInfo(defaultValue = "'INTERVAL'") public String scheduleType;
     @ColumnInfo(defaultValue = "0") public int monthlyDay;
+    @ColumnInfo(defaultValue = "1") public int intervalMonths;
 
     public RecurringRuleEntity(String title, long amountPaise, String type, String category,
                                String paymentMethod, String accountName, String paidBy,
@@ -41,5 +42,6 @@ public class RecurringRuleEntity {
         this.active = true;
         this.scheduleType = "INTERVAL";
         this.monthlyDay = 0;
+        this.intervalMonths = 1;
     }
 }
