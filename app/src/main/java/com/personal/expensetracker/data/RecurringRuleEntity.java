@@ -1,0 +1,39 @@
+package com.personal.expensetracker.data;
+
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
+import java.util.UUID;
+
+@Entity(tableName = "recurring_rules")
+public class RecurringRuleEntity {
+    @PrimaryKey(autoGenerate = true) public long id;
+    public String syncId;
+    public String title;
+    public long amountPaise;
+    public String type;
+    public String category;
+    public String paymentMethod;
+    public String accountName;
+    public String paidBy;
+    public String notes;
+    public int intervalDays;
+    public long nextDateMillis;
+    public boolean active;
+
+    public RecurringRuleEntity(String title, long amountPaise, String type, String category,
+                               String paymentMethod, String accountName, String paidBy,
+                               String notes, int intervalDays, long nextDateMillis) {
+        this.syncId = UUID.randomUUID().toString();
+        this.title = title;
+        this.amountPaise = amountPaise;
+        this.type = type;
+        this.category = category;
+        this.paymentMethod = paymentMethod;
+        this.accountName = accountName;
+        this.paidBy = paidBy;
+        this.notes = notes;
+        this.intervalDays = intervalDays;
+        this.nextDateMillis = nextDateMillis;
+        this.active = true;
+    }
+}
