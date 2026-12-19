@@ -13,4 +13,5 @@ import java.util.List;
     @Insert long insert(HouseholdMemberEntity member);
     @Update void update(HouseholdMemberEntity member);
     @Query("DELETE FROM household_members WHERE id=:id") void delete(long id);
+    @Query("UPDATE household_members SET active=0 WHERE id=:id") void archive(long id);
 }

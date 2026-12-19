@@ -45,6 +45,8 @@ public class ExpenseRepository {
     public long debtNet(String person) { return db.debts().netFor(person); }
     public void addDebt(DebtEntity debt, Consumer<Long> result) { io.execute(() -> { long id=db.debts().insert(debt); if(result!=null)main.post(()->result.accept(id)); }); }
     public void settleDebt(long id, Consumer<Boolean> result) { io.execute(() -> { boolean done=db.debts().settle(id,System.currentTimeMillis())>0; if(result!=null)main.post(()->result.accept(done)); }); }
+    public void updateDebt(DebtEntity debt){io.execute(()->db.debts().update(debt));}
+    public void deleteDebt(long id){io.execute(()->db.debts().deleteOpen(id));}
 
     public void add(TransactionEntity transaction, Consumer<Long> result) {
         io.execute(() -> {
@@ -96,14 +98,19 @@ public class ExpenseRepository {
     public void restoreTransaction(long id) { io.execute(() -> db.transactions().restore(id, System.currentTimeMillis())); }
 
     public void addCategory(CategoryEntity category) { io.execute(() -> db.categories().insert(category)); }
-    public void deleteCategory(CategoryEntity category, Runnable result) {
+    public void saveCategory(CategoryEntity category,String oldName) { io.execute(() -> db.runInTransaction(() -> {db.categories().update(category);if(oldName!=null&&!oldName.equals(category.name)){db.categories().renameTransactions(oldName,category.name);db.budgets().renameCategory(oldName,category.name);}})); }
+    public void deleteCategory(CategoryEntity category, Consumer<Boolean> result) {
         io.execute(() -> {
-            if (db.categories().usageCount(category.name) == 0) db.categories().delete(category);
-            if (result != null) main.post(result);
+            boolean removed=db.categories().usageCount(category.name)==0;
+            if(removed)db.runInTransaction(()->{db.budgets().deleteForCategory(category.name);db.categories().delete(category);});
+            if (result != null) main.post(() -> result.accept(removed));
         });
     }
     public void addMember(String name) { io.execute(() -> db.householdMembers().insert(new HouseholdMemberEntity(name))); }
+    public void updateMember(HouseholdMemberEntity member,String oldName){io.execute(()->db.runInTransaction(()->{db.householdMembers().update(member);if(!oldName.equals(member.name)){db.debts().renameDebtor(oldName,member.name);db.debts().renameCreditor(oldName,member.name);db.transactions().renamePayer(oldName,member.name);db.recurringRules().renamePayer(oldName,member.name);db.transactionShares().renameMember(oldName,member.name);}}));}
+    public void deleteMember(HouseholdMemberEntity member,Consumer<Boolean> result){io.execute(()->{boolean canRemove=!"Me".equals(member.name)&&db.debts().anyForPerson(member.name)==0&&db.transactions().payerUsage(member.name)==0&&db.transactionShares().memberUsage(member.name)==0&&db.recurringRules().payerUsage(member.name)==0;if(canRemove)db.householdMembers().archive(member.id);if(result!=null)main.post(()->result.accept(canRemove));});}
     public void addBill(BillEntity bill) { io.execute(() -> db.bills().insert(bill)); }
+    public void updateBill(BillEntity bill){io.execute(()->db.bills().update(bill));}
     public void deleteBill(long id) { io.execute(() -> db.bills().delete(id)); }
     public void payBill(BillEntity bill) {
         io.execute(() -> db.runInTransaction(() -> {
@@ -126,6 +133,8 @@ public class ExpenseRepository {
             else { existing.amountPaise = budget.amountPaise; db.budgets().update(existing); }
         });
     }
+    public void deleteBudget(BudgetEntity budget){io.execute(()->db.budgets().delete(budget));}
+    public void deleteIncomePlan(long id){io.execute(()->db.incomePlans().delete(id));}
     public void saveIncomePlan(IncomePlanEntity plan) {
         io.execute(() -> {
             IncomePlanEntity existing = db.incomePlans().current();
@@ -134,6 +143,7 @@ public class ExpenseRepository {
         });
     }
     public void addRecurring(RecurringRuleEntity rule) { io.execute(() -> db.recurringRules().insert(rule)); }
+    public void updateRecurring(RecurringRuleEntity rule){io.execute(()->db.recurringRules().update(rule));}
     public void deleteRecurring(long id) { io.execute(() -> db.recurringRules().delete(id)); }
     public void settleMember(String memberName) {
         io.execute(() -> db.runInTransaction(() -> {

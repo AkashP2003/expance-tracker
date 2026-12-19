@@ -14,4 +14,6 @@ import java.util.List;
     @Query("DELETE FROM transaction_shares WHERE transactionId=:transactionId") void deleteForTransaction(long transactionId);
     @Query("UPDATE transaction_shares SET settled=1 WHERE id=:shareId") void settle(long shareId);
     @Query("UPDATE transaction_shares SET settled=1 WHERE memberName=:memberName AND settled=0") void settleMember(String memberName);
+    @Query("UPDATE transaction_shares SET memberName=:newName WHERE memberName=:oldName") void renameMember(String oldName,String newName);
+    @Query("SELECT COUNT(*) FROM transaction_shares WHERE memberName=:name") int memberUsage(String name);
 }

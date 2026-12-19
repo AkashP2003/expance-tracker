@@ -47,17 +47,26 @@ public class ExpenseViewModel extends AndroidViewModel {
     public void delete(TransactionEntity t, Consumer<Boolean> callback) { repo.delete(t, callback); }
     public void restore(long id) { repo.restoreTransaction(id); }
     public void addCategory(CategoryEntity c) { repo.addCategory(c); }
-    public void deleteCategory(CategoryEntity c, Runnable result) { repo.deleteCategory(c, result); }
+    public void saveCategory(CategoryEntity c,String oldName){repo.saveCategory(c,oldName);}
+    public void deleteCategory(CategoryEntity c,java.util.function.Consumer<Boolean> result) { repo.deleteCategory(c, result); }
     public void addMember(String name) { repo.addMember(name); }
+    public void updateMember(HouseholdMemberEntity member,String oldName){repo.updateMember(member,oldName);}
+    public void deleteMember(HouseholdMemberEntity member,java.util.function.Consumer<Boolean> callback){repo.deleteMember(member,callback);}
     public void addBill(BillEntity bill) { repo.addBill(bill); }
+    public void updateBill(BillEntity bill){repo.updateBill(bill);}
     public void deleteBill(long id) { repo.deleteBill(id); }
     public void payBill(BillEntity bill) { repo.payBill(bill); }
     public void addBudget(BudgetEntity budget) { repo.addBudget(budget); }
+    public void deleteBudget(BudgetEntity budget){repo.deleteBudget(budget);}
     public void saveIncomePlan(IncomePlanEntity plan) { repo.saveIncomePlan(plan); }
+    public void deleteIncomePlan(long id){repo.deleteIncomePlan(id);}
     public void addRecurring(RecurringRuleEntity rule) { repo.addRecurring(rule); }
+    public void updateRecurring(RecurringRuleEntity rule){repo.updateRecurring(rule);}
     public void deleteRecurring(long id) { repo.deleteRecurring(id); }
     public void settleMember(String member) { repo.settleMember(member); }
     public long debtNet(String person) { return repo.debtNet(person); }
     public void addDebt(DebtEntity debt, java.util.function.Consumer<Long> callback) { repo.addDebt(debt, callback); }
     public void settleDebt(long id, java.util.function.Consumer<Boolean> callback) { repo.settleDebt(id, callback); }
+    public void updateDebt(DebtEntity debt){repo.updateDebt(debt);}
+    public void deleteDebt(long id){repo.deleteDebt(id);}
 }

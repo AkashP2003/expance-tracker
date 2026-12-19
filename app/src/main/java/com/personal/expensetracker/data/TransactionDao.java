@@ -23,4 +23,6 @@ import java.util.List;
     @Query("UPDATE transactions SET deletedAtMillis=:deletedAt, updatedAt=:deletedAt WHERE id=:id") void softDelete(long id,long deletedAt);
     @Query("UPDATE transactions SET deletedAtMillis=NULL, updatedAt=:restoredAt WHERE id=:id") void restore(long id,long restoredAt);
     @Query("DELETE FROM transactions WHERE id=:id") void hardDelete(long id);
+    @Query("UPDATE transactions SET paidBy=:newName WHERE paidBy=:oldName") void renamePayer(String oldName,String newName);
+    @Query("SELECT COUNT(*) FROM transactions WHERE paidBy=:name AND deletedAtMillis IS NULL") int payerUsage(String name);
 }
