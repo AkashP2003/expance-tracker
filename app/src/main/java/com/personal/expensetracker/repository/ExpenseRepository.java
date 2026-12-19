@@ -5,6 +5,8 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.lifecycle.LiveData;
 import com.personal.expensetracker.data.*;
+import com.personal.expensetracker.notification.RecurringScheduleScheduler;
+import com.personal.expensetracker.util.RecurringDates;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -13,10 +15,11 @@ import java.util.function.Consumer;
 
 public class ExpenseRepository {
     private final AppDatabase db;
+    private final Context app;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    public ExpenseRepository(Context context) { db = AppDatabase.get(context); }
+    public ExpenseRepository(Context context) { app=context.getApplicationContext(); db = AppDatabase.get(app); }
 
     public LiveData<List<TransactionEntity>> transactions() { return db.transactions().observeAll(); }
     public LiveData<List<DebtEntity>> debts() { return db.debts().observeAll(); }
@@ -142,9 +145,9 @@ public class ExpenseRepository {
             else { plan.id = existing.id; db.incomePlans().update(plan); }
         });
     }
-    public void addRecurring(RecurringRuleEntity rule) { io.execute(() -> db.recurringRules().insert(rule)); }
-    public void updateRecurring(RecurringRuleEntity rule){io.execute(()->db.recurringRules().update(rule));}
-    public void deleteRecurring(long id) { io.execute(() -> db.recurringRules().delete(id)); }
+    public void addRecurring(RecurringRuleEntity rule) { io.execute(() -> {rule.id=db.recurringRules().insert(rule);RecurringScheduleScheduler.schedule(app,rule.id,rule.nextDateMillis);}); }
+    public void updateRecurring(RecurringRuleEntity rule){io.execute(()->{db.recurringRules().update(rule);RecurringScheduleScheduler.schedule(app,rule.id,rule.nextDateMillis);});}
+    public void deleteRecurring(long id) { io.execute(() -> {db.recurringRules().delete(id);RecurringScheduleScheduler.cancel(app,id);}); }
     public void settleMember(String memberName) {
         io.execute(() -> db.runInTransaction(() -> {
             long amount = db.transactionShares().owedTo(memberName);
@@ -199,20 +202,24 @@ public class ExpenseRepository {
 
     public void processDueRecurring() {
         io.execute(() -> {
-            long now = System.currentTimeMillis();
-            for (RecurringRuleEntity rule : db.recurringRules().due(now)) {
-                int guard = 0;
-                while (rule.nextDateMillis <= now && guard++ < 24) {
-                    TransactionEntity transaction = new TransactionEntity(rule.title, rule.amountPaise,
-                            rule.type, rule.category, rule.nextDateMillis, rule.notes);
-                    transaction.paymentMethod = rule.paymentMethod;
-                    transaction.accountName = rule.accountName;
-                    transaction.paidBy = rule.paidBy;
-                    db.transactions().insert(transaction);
-                    rule.nextDateMillis += Math.max(1, rule.intervalDays) * 24L * 60L * 60L * 1000L;
+            db.runInTransaction(() -> {
+                long now = System.currentTimeMillis();
+                for (RecurringRuleEntity rule : db.recurringRules().due(now)) {
+                    int guard = 0;
+                    while (rule.nextDateMillis <= now && guard++ < 24) {
+                        TransactionEntity transaction = new TransactionEntity(rule.title, rule.amountPaise,
+                                rule.type, rule.category, rule.nextDateMillis, rule.notes);
+                        transaction.paymentMethod = rule.paymentMethod;
+                        transaction.accountName = rule.accountName;
+                        transaction.paidBy = rule.paidBy;
+                        db.transactions().insert(transaction);
+                        rule.nextDateMillis = RecurringDates.nextDate(rule);
+                    }
+                    db.recurringRules().update(rule);
                 }
-                db.recurringRules().update(rule);
-            }
+                for (RecurringRuleEntity rule : db.recurringRules().active())
+                    RecurringScheduleScheduler.schedule(app, rule.id, rule.nextDateMillis);
+            });
         });
     }
 

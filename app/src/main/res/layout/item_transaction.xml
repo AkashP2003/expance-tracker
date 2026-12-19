@@ -51,9 +51,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textColor="#829087"
-                android:textSize="12sp" />
+                android:textSize="11sp"
+                android:lineSpacingExtra="1dp" />
         </LinearLayout>
 
         <TextView

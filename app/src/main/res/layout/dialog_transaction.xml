@@ -134,7 +134,7 @@
 
     <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/recurring_input"
-        android:text="Repeat this transaction"
+        android:text="Schedule this income or expense"
         android:textColor="#203A30"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -2,6 +2,8 @@ package com.personal.expensetracker.data;
 
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
+import androidx.room.ColumnInfo;
+import androidx.annotation.NonNull;
 import java.util.UUID;
 
 @Entity(tableName = "recurring_rules")
@@ -19,6 +21,8 @@ public class RecurringRuleEntity {
     public int intervalDays;
     public long nextDateMillis;
     public boolean active;
+    @NonNull @ColumnInfo(defaultValue = "'INTERVAL'") public String scheduleType;
+    @ColumnInfo(defaultValue = "0") public int monthlyDay;
 
     public RecurringRuleEntity(String title, long amountPaise, String type, String category,
                                String paymentMethod, String accountName, String paidBy,
@@ -35,5 +39,7 @@ public class RecurringRuleEntity {
         this.intervalDays = intervalDays;
         this.nextDateMillis = nextDateMillis;
         this.active = true;
+        this.scheduleType = "INTERVAL";
+        this.monthlyDay = 0;
     }
 }

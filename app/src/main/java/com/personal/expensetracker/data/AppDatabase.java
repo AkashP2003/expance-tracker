@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(entities = {TransactionEntity.class, CategoryEntity.class, BudgetEntity.class,
         RecurringRuleEntity.class, BillEntity.class, IncomePlanEntity.class,
-        HouseholdMemberEntity.class, TransactionShareEntity.class, DebtEntity.class}, version = 3, exportSchema = true)
+        HouseholdMemberEntity.class, TransactionShareEntity.class, DebtEntity.class}, version = 4, exportSchema = true)
 public abstract class AppDatabase extends RoomDatabase {
     public abstract TransactionDao transactions();
     public abstract CategoryDao categories();
@@ -51,11 +51,18 @@ public abstract class AppDatabase extends RoomDatabase {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_debts_settled ON debts(settled)");
         }
     };
+    public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE transactions ADD COLUMN sharedWith TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE recurring_rules ADD COLUMN scheduleType TEXT NOT NULL DEFAULT 'INTERVAL'");
+            db.execSQL("ALTER TABLE recurring_rules ADD COLUMN monthlyDay INTEGER NOT NULL DEFAULT 0");
+        }
+    };
 
     public static AppDatabase get(Context context) {
         if (INSTANCE == null) synchronized (AppDatabase.class) {
             if (INSTANCE == null) INSTANCE = Room.databaseBuilder(context.getApplicationContext(),
-                    AppDatabase.class, "expense-tracker.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build();
+                    AppDatabase.class, "expense-tracker.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build();
         }
         return INSTANCE;
     }

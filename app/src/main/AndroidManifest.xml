@@ -28,6 +28,7 @@
             android:enabled="true"
             android:exported="false" />
         <receiver android:name=".notification.DebtReminderReceiver" android:enabled="true" android:exported="false" />
+        <receiver android:name=".notification.RecurringScheduleReceiver" android:enabled="true" android:exported="false" />
         <receiver
             android:name=".notification.ReminderBootReceiver"
             android:enabled="true"
