@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.ExpenseTracker" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#245B4A</item>
+        <item name="colorPrimaryVariant">#164638</item>
+        <item name="colorSecondary">#E7A64B</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F4F6F3</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

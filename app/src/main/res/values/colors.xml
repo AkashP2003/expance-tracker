@@ -1,0 +1,7 @@
+<resources>
+    <color name="income_green">#32795B</color>
+    <color name="income_tint">#EAF3EE</color>
+    <color name="expense_rust">#B75D4E</color>
+    <color name="expense_tint">#F8ECE8</color>
+    <color name="delete_red">#B75043</color>
+</resources>
